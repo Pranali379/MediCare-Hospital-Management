@@ -1,0 +1,218 @@
+
+import React, { useEffect, useState } from "react";
+import { useNavigate, useParams, Link } from "react-router-dom";
+import {
+  HeartPulse,
+  CalendarDays,
+  Clock,
+  Stethoscope,
+  ArrowLeft,
+  User,
+  FileText
+} from "lucide-react";
+import { getDoctorById } from "../services/doctorService";
+import API from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import "./Auth.css";
+
+function BookAppointment() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+
+  const [doctor, setDoctor] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [formData, setFormData] = useState({
+    appointmentDate: "",
+    appointmentTime: "",
+    reason: ""
+  });
+
+  useEffect(() => {
+    const fetchDoctor = async () => {
+      try {
+        const data = await getDoctorById(id);
+        setDoctor(data.doctor);
+      } catch (err) {
+        setError("Unable to load doctor details.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDoctor();
+  }, [id]);
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setError("");
+  setSuccess("");
+
+  if (!isAuthenticated) {
+    navigate("/login");
+    return;
+  }
+
+  try {
+    setSubmitting(true);
+
+    // Convert HTML time format (10:00) to backend format (10:00 AM)
+    const [hours, minutes] = formData.appointmentTime
+      .split(":")
+      .map(Number);
+
+    const period = hours >= 12 ? "PM" : "AM";
+    const hours12 = hours % 12 || 12;
+
+    const formattedTime = `${hours12}:${String(minutes).padStart(2, "0")} ${period}`;
+
+    await API.post("/appointments/book", {
+      doctorId: id,
+      appointmentDate: formData.appointmentDate,
+      appointmentTime: formattedTime,
+      reason: formData.reason
+    });
+
+    setSuccess("Your appointment has been booked successfully!");
+
+    setTimeout(() => navigate("/"), 2000);
+  } catch (err) {
+    setError(
+      err.response?.data?.message ||
+      "Unable to book appointment. Please try again."
+    );
+  } finally {
+    setSubmitting(false);
+  }
+};
+
+
+  if (loading) {
+    return <div className="auth-page">Loading doctor details...</div>;
+  }
+
+  if (!doctor) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <h2>Doctor not found</h2>
+          <Link to="/">Return Home</Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card" style={{ maxWidth: "520px" }}>
+        <Link to="/" className="auth-home-link">
+          <ArrowLeft size={16} /> Back to Home
+        </Link>
+
+        <Link to="/" className="auth-logo">
+          <HeartPulse size={30} />
+          <span>Medi<span>Care</span></span>
+        </Link>
+
+        <div className="auth-heading">
+          <h1>Book Appointment</h1>
+          <p>Schedule your visit with our medical expert.</p>
+        </div>
+
+        <div style={{
+          padding: "16px",
+          background: "#eaf9f8",
+          borderRadius: "10px",
+          marginBottom: "24px"
+        }}>
+          <h3>{doctor.name}</h3>
+          <p>{doctor.specialization}</p>
+          <p>{doctor.qualification}</p>
+          <p>{doctor.experience} years experience</p>
+          <strong>Consultation Fee: ₹{doctor.consultationFee}</strong>
+          <p>Available: {doctor.availableDays?.join(", ")}</p>
+          <p>Timing: {doctor.availableTime}</p>
+        </div>
+
+        {error && <div className="auth-error">{error}</div>}
+
+        {success && (
+          <div style={{
+            padding: "12px",
+            background: "#e8f8ee",
+            color: "#247a43",
+            borderRadius: "8px",
+            marginBottom: "20px"
+          }}>
+            {success}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <div className="auth-input-group">
+            <label><CalendarDays size={15} /> Appointment Date</label>
+            <div className="auth-input">
+              <input
+                type="date"
+                name="appointmentDate"
+                value={formData.appointmentDate}
+                onChange={handleChange}
+                min={new Date().toLocaleDateString("en-CA")}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="auth-input-group">
+            <label><Clock size={15} /> Appointment Time</label>
+            <div className="auth-input">
+              <input
+                type="time"
+                name="appointmentTime"
+                value={formData.appointmentTime}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="auth-input-group">
+            <label><FileText size={15} /> Reason for Consultation</label>
+            <div className="auth-input">
+              <input
+                type="text"
+                name="reason"
+                placeholder="Briefly describe your concern"
+                value={formData.reason}
+                onChange={handleChange}
+                required
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="auth-submit-btn"
+            disabled={submitting}
+          >
+            {submitting ? "Booking..." : "Confirm Appointment"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default BookAppointment;

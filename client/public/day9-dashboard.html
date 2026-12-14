@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="MediCare Hospital Appointment Analytics Dashboard">
+    <title>MediCare | Appointment Dashboard</title>
+
+    <link rel="stylesheet" href="day9-dashboard.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="brand">
+            <span class="brand-icon">✚</span>
+            <div>
+                <h1>MediCare</h1>
+                <p>Hospital Management</p>
+            </div>
+        </div>
+
+        <span class="dashboard-label">Appointment Dashboard</span>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome">
+            <div>
+                <h2>Appointment Overview</h2>
+                <p>Monitor and manage hospital appointments.</p>
+            </div>
+            <button id="refreshBtn" class="refresh-btn">
+                ↻ Refresh
+            </button>
+        </section>
+
+        <!-- Dashboard Statistics -->
+        <section class="stats-grid">
+
+            <article class="stat-card">
+                <p>Total Appointments</p>
+                <h2 id="totalCount">0</h2>
+            </article>
+
+            <article class="stat-card pending">
+                <p>Pending</p>
+                <h2 id="pendingCount">0</h2>
+            </article>
+
+            <article class="stat-card confirmed">
+                <p>Confirmed</p>
+                <h2 id="confirmedCount">0</h2>
+            </article>
+
+            <article class="stat-card completed">
+                <p>Completed</p>
+                <h2 id="completedCount">0</h2>
+            </article>
+
+        </section>
+
+        <!-- Search and Filters -->
+        <section class="filter-section">
+
+            <h2>Find Appointments</h2>
+
+            <div class="filter-grid">
+
+                <div class="form-group">
+                    <label for="searchInput">Search Patient / Doctor</label>
+                    <input
+                        type="search"
+                        id="searchInput"
+                        placeholder="Enter patient or doctor name..."
+                        maxlength="100"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="statusFilter">Appointment Status</label>
+                    <select id="statusFilter">
+                        <option value="all">All Statuses</option>
+                        <option value="pending">Pending</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="completed">Completed</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="doctorFilter">Doctor</label>
+                    <select id="doctorFilter">
+                        <option value="all">All Doctors</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <button id="clearFilters" class="clear-btn">
+                Clear Filters
+            </button>
+
+        </section>
+
+        <!-- Appointment Table -->
+        <section class="appointments-section">
+
+            <div class="table-heading">
+                <h2>Appointment Records</h2>
+                <span id="resultCount">0 records</span>
+            </div>
+
+            <div id="loadingMessage" class="message" hidden>
+                Loading appointments...
+            </div>
+
+            <div id="errorMessage" class="error-message" role="alert" hidden></div>
+
+            <div class="table-wrapper">
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Patient</th>
+                            <th>Doctor</th>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="appointmentTableBody">
+                        <tr>
+                            <td colspan="5">Loading appointments...</td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <p id="emptyMessage" class="message" hidden>
+                No appointments found.
+            </p>
+
+            <p id="performanceInfo" class="performance-info"
+               aria-live="polite">
+                Filter performance: Waiting for data...
+            </p>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>© 2026 MediCare Hospital Management System</p>
+        <p>Day 9 – Vanilla JavaScript Project</p>
+    </footer>
+
+    <script src="day9-dashboard.js" defer></script>
+
+</body>
+</html>
