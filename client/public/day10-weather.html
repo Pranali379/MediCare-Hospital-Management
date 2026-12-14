@@ -1,0 +1,76 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="MediCare weather forecast dashboard powered by Open-Meteo." />
+  <title>MediCare | Weather Dashboard</title>
+  <link rel="stylesheet" href="./day10-weather.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-icon">+</span>
+      <div>
+        <h1>MediCare</h1>
+        <p>Weather Forecast Dashboard</p>
+      </div>
+    </div>
+    <a href="./day9-dashboard.html" class="back-link">Day 9 Dashboard</a>
+  </header>
+
+  <main class="container">
+    <section class="intro">
+      <p class="eyebrow">DAY 10 · ASYNCHRONOUS FETCH OPERATIONS</p>
+      <h2>Weather Updates for a Healthier Journey</h2>
+      <p>Check the upcoming weather before planning your hospital visit.</p>
+    </section>
+
+    <section class="search-panel">
+      <form id="weather-form">
+        <label for="city-input">Enter your city</label>
+        <div class="search-row">
+          <input
+            type="text"
+            id="city-input"
+            placeholder="e.g. Mumbai"
+            maxlength="60"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" id="search-button">Search Weather</button>
+        </div>
+      </form>
+      <button type="button" id="refresh-button" class="refresh-button">
+        Refresh Forecast
+      </button>
+    </section>
+
+    <section class="location-section">
+      <h3 id="location-name">Weather Forecast</h3>
+      <p id="location-details">Search for a city to view its forecast.</p>
+    </section>
+
+    <section id="status-message" class="status-message" role="status" aria-live="polite">
+      Enter a city to get the latest forecast.
+    </section>
+
+    <section id="weather-cards" class="weather-grid" aria-label="Seven day weather forecast"></section>
+
+    <section class="performance-panel">
+      <h3>Performance Metrics</h3>
+      <p>API response time: <span id="api-time">--</span></p>
+      <p>Card rendering time: <span id="render-time">--</span></p>
+      <p>Total operation time: <span id="total-time">--</span></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2026 MediCare Hospital Appointment System | Weather data by Open-Meteo</p>
+  </footer>
+
+  <script src="./day10-config.js" defer></script>
+<script src="./day10-weather.js" defer></script>
+</body>
+</html>

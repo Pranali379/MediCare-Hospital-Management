@@ -123,3 +123,83 @@ Performance is measured using the browser's `performance.now()` API.
 - Add an appointment status summary chart.
 - Add export functionality for appointment records.
 - Improve accessibility and keyboard navigation.
+
+
+---
+
+# Day 10 - Asynchronous Fetch Operations
+
+## Project: MediCare Weather Forecast Dashboard
+
+### Overview
+Integrated a real-time weather forecast dashboard into the MediCare Hospital Appointment Booking System using the free Open-Meteo public API.
+
+The dashboard helps users check weather conditions before planning a hospital visit.
+
+### Features
+- Integrated Open-Meteo Geocoding API to retrieve city coordinates.
+- Integrated Open-Meteo Forecast API to retrieve a 7-day forecast.
+- Used JavaScript async/await and Fetch API.
+- Dynamic weather cards displaying:
+  - Date and day
+  - Weather conditions
+  - Maximum and minimum temperatures
+  - Rain probability
+- City search with input validation.
+- Refresh forecast functionality.
+- Loading, success, and error messages.
+- Request cancellation and timeout handling.
+- Safe DOM rendering using createElement and textContent.
+- Performance measurement using performance.now().
+- Responsive design for mobile and desktop.
+
+### Performance Measurements
+
+Observed during local testing:
+
+| Metric | Measured Time |
+|---|---:|
+| API response time | 550.70 ms |
+| Card rendering time | 1.70 ms |
+| Total operation time | 553.00 ms |
+
+Note: These are sample measurements from one local test run. Actual timings vary depending on network conditions and API response time.
+
+### Technologies Used
+- HTML5
+- CSS3
+- JavaScript (ES6+)
+- Fetch API
+- Open-Meteo Geocoding API
+- Open-Meteo Weather Forecast API
+
+### Design Notes
+- Used async/await for readable asynchronous operations.
+- Separated geocoding, forecast fetching, and rendering into functions.
+- Used AbortController to cancel outdated requests and handle timeouts.
+- Used safe DOM methods to avoid inserting untrusted API content as HTML.
+- Kept API endpoint settings configurable outside the main JavaScript logic.
+
+### Testing Checklist
+- [ ] Valid city search
+- [ ] Different city search
+- [ ] Invalid city handling
+- [ ] Empty input validation
+- [ ] Special character validation
+- [ ] Refresh forecast
+- [ ] Network/API failure handling
+- [ ] Request timeout handling
+- [ ] Responsive layout
+- [ ] Performance measurements recorded
+
+### Running the Dashboard
+Start the existing Vite development server and visit:
+
+http://localhost:5173/day10-weather.html
+
+Weather API documentation:
+- https://open-meteo.com/
+- https://open-meteo.com/en/docs
+- https://open-meteo.com/en/docs/geocoding-api
+
+Security: Backend dependency audit completed with zero reported vulnerabilities. Mongoose and MongoDB driver dependencies were updated and application functionality was retested.
