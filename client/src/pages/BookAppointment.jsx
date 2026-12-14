@@ -5,20 +5,20 @@ import {
   HeartPulse,
   CalendarDays,
   Clock,
-  Stethoscope,
   ArrowLeft,
-  User,
   FileText
 } from "lucide-react";
 import { getDoctorById } from "../services/doctorService";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import "./Auth.css";
 
 function BookAppointment() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
 
   const [doctor, setDoctor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,13 +39,14 @@ function BookAppointment() {
         setDoctor(data.doctor);
       } catch (err) {
         setError("Unable to load doctor details.");
+        showToast("Unable to load doctor details.", "error");
       } finally {
         setLoading(false);
       }
     };
 
     fetchDoctor();
-  }, [id]);
+  }, [id, showToast]);
 
   const handleChange = (e) => {
     setFormData({
@@ -54,50 +55,55 @@ function BookAppointment() {
     });
   };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  setError("");
-  setSuccess("");
+    if (!isAuthenticated) {
+      showToast("Please log in before booking an appointment.", "warning");
+      navigate("/login");
+      return;
+    }
 
-  if (!isAuthenticated) {
-    navigate("/login");
-    return;
-  }
+    try {
+      setSubmitting(true);
 
-  try {
-    setSubmitting(true);
+      // Convert HTML time format (10:00) to backend format (10:00 AM)
+      const [hours, minutes] = formData.appointmentTime
+        .split(":")
+        .map(Number);
 
-    // Convert HTML time format (10:00) to backend format (10:00 AM)
-    const [hours, minutes] = formData.appointmentTime
-      .split(":")
-      .map(Number);
+      const period = hours >= 12 ? "PM" : "AM";
+      const hours12 = hours % 12 || 12;
 
-    const period = hours >= 12 ? "PM" : "AM";
-    const hours12 = hours % 12 || 12;
+      const formattedTime = `${hours12}:${String(minutes).padStart(2, "0")} ${period}`;
 
-    const formattedTime = `${hours12}:${String(minutes).padStart(2, "0")} ${period}`;
+      await API.post("/appointments/book", {
+        doctorId: id,
+        appointmentDate: formData.appointmentDate,
+        appointmentTime: formattedTime,
+        reason: formData.reason
+      });
 
-    await API.post("/appointments/book", {
-      doctorId: id,
-      appointmentDate: formData.appointmentDate,
-      appointmentTime: formattedTime,
-      reason: formData.reason
-    });
+      const successMessage =
+        "Your appointment has been booked successfully!";
 
-    setSuccess("Your appointment has been booked successfully!");
+      setSuccess(successMessage);
+      showToast(successMessage, "success");
 
-    setTimeout(() => navigate("/"), 2000);
-  } catch (err) {
-    setError(
-      err.response?.data?.message ||
-      "Unable to book appointment. Please try again."
-    );
-  } finally {
-    setSubmitting(false);
-  }
-};
+      setTimeout(() => navigate("/"), 2000);
+    } catch (err) {
+      const errorMessage =
+        err.response?.data?.message ||
+        "Unable to book appointment. Please try again.";
 
+      setError(errorMessage);
+      showToast(errorMessage, "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     return <div className="auth-page">Loading doctor details...</div>;

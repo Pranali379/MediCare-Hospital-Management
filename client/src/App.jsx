@@ -31,6 +31,9 @@ import BookAppointment from "./pages/BookAppointment";
 import DoctorDashboard from "./pages/DoctorDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import ManageDoctors from "./pages/ManageDoctors";
+import { ToastProvider } from "./context/ToastContext";
+import ToastContainer from "./components/ToastContainer";
+import Skeleton from "./components/Skeleton";
 
 
 const specialties = [
@@ -321,11 +324,48 @@ function HomePage() {
           </div>
         </div>
 
-        {loadingDoctors && (
-          <div className="doctor-message">
-            <p>Loading doctors from MediCare...</p>
+      {loadingDoctors && (
+  <div
+    className="doctor-grid"
+    aria-label="Loading doctors"
+    aria-busy="true"
+  >
+    {Array.from({ length: 6 }).map((_, index) => (
+      <div className="doctor-card" key={index}>
+        <div className="doctor-image">
+          <Skeleton height="240px" radius="0" />
+        </div>
+
+        <div className="doctor-info">
+          <Skeleton width="130px" height="14px" />
+
+          <div style={{ marginTop: "18px" }}>
+            <Skeleton width="70%" height="19px" />
           </div>
-        )}
+
+          <div style={{ marginTop: "12px" }}>
+            <Skeleton width="55%" height="14px" />
+          </div>
+
+          <div style={{ marginTop: "18px" }}>
+            <Skeleton width="65%" height="14px" />
+          </div>
+
+          <div className="doctor-footer">
+            <div style={{ width: "45%" }}>
+              <Skeleton width="90%" height="12px" />
+              <div style={{ marginTop: "8px" }}>
+                <Skeleton width="65%" height="20px" />
+              </div>
+            </div>
+
+            <Skeleton width="100px" height="40px" radius="7px" />
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+)}
 
         {!loadingDoctors && doctorError && (
           <div className="doctor-message">
@@ -484,28 +524,31 @@ function HomePage() {
   );
 }
 
+
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route
-        path="/book-appointment/:id"
-        element={<BookAppointment />}
-      />
-      <Route
-        path="/my-appointments"
-        element={<MyAppointments />}
-      />
-      <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
-      <Route path="/admin-dashboard" element={<AdminDashboard />} />
-      <Route
-  path="/manage-doctors"
-  element={<ManageDoctors />}
-/>
-    </Routes>
+    <ToastProvider>
+      <ToastContainer />
+
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route
+          path="/book-appointment/:id"
+          element={<BookAppointment />}
+        />
+        <Route
+          path="/my-appointments"
+          element={<MyAppointments />}
+        />
+        <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
+        <Route path="/admin-dashboard" element={<AdminDashboard />} />
+        <Route path="/manage-doctors" element={<ManageDoctors />} />
+      </Routes>
+    </ToastProvider>
   );
 }
+
 
 export default App;

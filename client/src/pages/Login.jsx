@@ -3,11 +3,13 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { HeartPulse, Mail, Lock, ArrowRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import "./Auth.css";
 
 function Login() {
   const navigate = useNavigate();
   const { login, loading } = useAuth();
+  const { showToast } = useToast();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -29,12 +31,17 @@ function Login() {
 
     try {
       await login(formData);
+
+      showToast("Welcome back! You have logged in successfully.", "success");
+
       navigate("/");
     } catch (err) {
-      setError(
+      const errorMessage =
         err.response?.data?.message ||
-        "Login failed. Please check your credentials."
-      );
+        "Login failed. Please check your credentials.";
+
+      setError(errorMessage);
+      showToast(errorMessage, "error");
     }
   };
 
