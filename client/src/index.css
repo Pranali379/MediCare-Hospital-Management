@@ -143,3 +143,72 @@ img[loading="lazy"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Day 11 - Mobile First Responsive Layout */
+
+/* Tablets */
+@media (max-width: 768px) {
+  .navbar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .hero {
+    padding: 40px 20px;
+    text-align: center;
+  }
+
+  .doctor-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .dashboard {
+    padding: 16px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+  .navbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero {
+    padding: 28px 14px;
+  }
+
+  .doctor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .dashboard {
+    padding: 12px;
+    overflow-x: auto;
+  }
+}
+
+/* Touch device adaptations */
+@media (hover: none) and (pointer: coarse) {
+  button:hover,
+  .doctor-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  button,
+  a,
+  .doctor-card {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
