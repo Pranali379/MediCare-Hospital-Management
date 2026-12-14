@@ -1,12 +1,13 @@
 
 import User from "../models/User.js";
 
-// Get all registered users (Admin only)
+// Get all registered users (Admin only).
 export const getAllUsers = async (req, res) => {
   try {
     const users = await User.find()
-      .select("-password")
-      .sort({ createdAt: -1 });
+      .select("-password -__v")
+      .sort({ createdAt: -1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -14,20 +15,29 @@ export const getAllUsers = async (req, res) => {
       users
     });
   } catch (error) {
+    console.error("Get all users error:", error);
+
     return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Unable to retrieve users. Please try again later."
     });
   }
 };
 
-// Get dashboard statistics (Admin only)
+// Get dashboard statistics (Admin only).
 export const getDashboardStats = async (req, res) => {
   try {
-    const totalUsers = await User.countDocuments();
-    const totalPatients = await User.countDocuments({ role: "patient" });
-    const totalDoctors = await User.countDocuments({ role: "doctor" });
-    const totalAdmins = await User.countDocuments({ role: "admin" });
+    const [
+      totalUsers,
+      totalPatients,
+      totalDoctors,
+      totalAdmins
+    ] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ role: "patient" }),
+      User.countDocuments({ role: "doctor" }),
+      User.countDocuments({ role: "admin" })
+    ]);
 
     return res.status(200).json({
       success: true,
@@ -39,9 +49,11 @@ export const getDashboardStats = async (req, res) => {
       }
     });
   } catch (error) {
+    console.error("Dashboard statistics error:", error);
+
     return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Unable to retrieve dashboard statistics."
     });
   }
 };

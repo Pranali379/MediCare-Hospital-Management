@@ -203,3 +203,126 @@ Weather API documentation:
 - https://open-meteo.com/en/docs/geocoding-api
 
 Security: Backend dependency audit completed with zero reported vulnerabilities. Mongoose and MongoDB driver dependencies were updated and application functionality was retested.
+
+---
+
+# Day 11 – Vite Configuration Environments & Security
+
+## Project: MediCare Hospital Appointment Booking System
+
+### Overview
+
+Improved the MediCare MERN application by configuring Vite for development and production environments, implementing absolute imports, optimizing production builds, and strengthening backend input validation and security.
+
+### Vite Configuration
+
+- Configured Vite using `vite.config.js`.
+- Added React plugin support.
+- Configured `@` as an absolute import alias pointing to `client/src`.
+- Configured the production output directory as `dist`.
+- Enabled automatic cleanup of previous build files.
+- Disabled production source maps.
+- Enabled ESBuild minification.
+- Separated React and React DOM into a vendor chunk.
+- Configured the development server to use port 5173 with strict port checking.
+
+### Environment Configuration
+
+- Added environment-specific API configuration using Vite environment variables.
+- Configured `VITE_API_BASE_URL` for the frontend API.
+- Kept local environment files outside Git tracking.
+- Added `.env.example` as a safe configuration template.
+- Used server-side environment variables for sensitive backend settings.
+
+### Security Improvements
+
+- Strengthened user registration and login validation.
+- Added password length restrictions and secure bcrypt hashing.
+- Improved JWT configuration and token handling.
+- Added doctor input validation for email, name, specialization, experience, and consultation fees.
+- Escaped user input before using it in regular-expression searches.
+- Restricted doctor creation to authenticated administrators.
+- Restricted user listing and dashboard statistics to administrators.
+- Prevented password fields from appearing in user listing responses.
+- Added safer error responses without exposing internal database details.
+- Added appointment validation and duplicate active-slot protection.
+- Configured CORS restrictions and JSON request-size limits.
+- Added Git ignore rules to protect environment files.
+
+### Build Optimization
+
+Production build command:
+
+```bash
+cd client
+npm run build
+```
+
+Build configuration includes:
+- ESBuild minification.
+- React vendor chunk separation.
+- Production assets generated inside `client/dist`.
+- Source maps disabled.
+
+### Build Performance
+
+| Metric | Result |
+|---|---:|
+| Vite version | 6.4.6 |
+| Modules transformed | 1,668 |
+| Build time | 5.43 seconds |
+| JavaScript bundle (gzip) | 114.94 kB |
+| CSS bundle (gzip) | 4.10 kB |
+
+Actual build timings may vary between environments.
+
+### Security Audit
+
+| Component | Audit Result |
+|---|---|
+| Backend dependencies | 0 vulnerabilities |
+| Frontend dependencies | 0 vulnerabilities |
+| Environment files | Git ignored |
+| Production build | Successful |
+| Backend health endpoint | Passed |
+
+### Application Testing
+
+- Patient login and appointment listing verified.
+- Doctor dashboard verified.
+- Admin dashboard and doctor management verified.
+- Appointment booking verified.
+- Backend health endpoint verified.
+- Production frontend build completed successfully.
+
+### Technologies Used
+
+- React
+- Vite
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+- JWT Authentication
+- bcryptjs
+- Axios
+- JavaScript
+- HTML5 and CSS3
+
+### Design Notes
+
+- Used environment variables to separate configuration from application code.
+- Used absolute imports to simplify module paths.
+- Separated vendor dependencies to improve production asset organization.
+- Applied server-side validation rather than relying only on frontend checks.
+- Used role-based access control for protected API endpoints.
+- Kept secrets outside version control.
+- Improved error handling and input validation throughout the backend.
+
+### Future Improvements
+
+- Add automated backend and frontend test suites.
+- Introduce CI/CD checks for every GitHub push.
+- Add pagination for large datasets.
+- Configure production deployment environment variables.
+- Add automated performance monitoring.

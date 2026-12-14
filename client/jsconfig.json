@@ -1,0 +1,11 @@
+
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "checkJs": false,
+    "jsx": "react-jsx"
+  },
+  "exclude": ["node_modules", "dist"]
+}

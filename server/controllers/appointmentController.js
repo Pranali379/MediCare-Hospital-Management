@@ -3,9 +3,13 @@ import mongoose from "mongoose";
 import Appointment from "../models/Appointment.js";
 import Doctor from "../models/Doctor.js";
 
-// Convert a time such as "10:00 AM" or "2 PM" into minutes.
+// Parse time into minutes.
 const parseTime = (time) => {
-  const match = time.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i);
+  if (typeof time !== "string") return null;
+
+  const match = time.trim().match(
+    /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i
+  );
 
   if (!match) return null;
 
@@ -13,7 +17,7 @@ const parseTime = (time) => {
   const minutes = Number(match[2] || 0);
   const period = match[3].toUpperCase();
 
-  if (hours < 1 || hours > 12 || minutes < 0 || minutes > 59) {
+  if (hours < 1 || hours > 12 || minutes > 59) {
     return null;
   }
 
@@ -23,7 +27,7 @@ const parseTime = (time) => {
   return hours * 60 + minutes;
 };
 
-// Convert minutes into a consistent time format.
+// Format time consistently.
 const formatTime = (totalMinutes) => {
   const hours24 = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -35,6 +39,8 @@ const formatTime = (totalMinutes) => {
 
 // Parse doctor's available time range.
 const parseAvailableRange = (availableTime) => {
+  if (typeof availableTime !== "string") return null;
+
   const match = availableTime.match(
     /^\s*(.+?)\s*(?:-|–|—|\bto\b)\s*(.+?)\s*$/i
   );
@@ -51,7 +57,7 @@ const parseAvailableRange = (availableTime) => {
   return { start, end };
 };
 
-// Check whether the selected day is available.
+// Check doctor's available day.
 const isAvailableDay = (date, availableDays) => {
   const weekdays = [
     "Sunday",
@@ -66,6 +72,8 @@ const isAvailableDay = (date, availableDays) => {
   const selectedDay = weekdays[date.getDay()].toLowerCase();
 
   return availableDays.some((day) => {
+    if (typeof day !== "string") return false;
+
     const normalizedDay = day.trim().toLowerCase();
 
     return (
@@ -75,7 +83,7 @@ const isAvailableDay = (date, availableDays) => {
   });
 };
 
-// Parse a date-only value without timezone shifting.
+// Parse date without timezone shifting.
 const parseAppointmentDate = (dateString) => {
   if (typeof dateString !== "string") return null;
 
@@ -100,7 +108,17 @@ const parseAppointmentDate = (dateString) => {
   return date;
 };
 
-// Book an appointment
+// Handle common server errors safely.
+const handleServerError = (res, error, operation) => {
+  console.error(`${operation}:`, error.message);
+
+  return res.status(500).json({
+    success: false,
+    message: `${operation} failed. Please try again.`
+  });
+};
+
+// Book appointment.
 export const bookAppointment = async (req, res) => {
   try {
     const {
@@ -108,19 +126,33 @@ export const bookAppointment = async (req, res) => {
       appointmentDate,
       appointmentTime,
       reason
-    } = req.body;
+    } = req.body || {};
 
-    if (!doctorId || !appointmentDate || !appointmentTime) {
+    if (
+      typeof doctorId !== "string" ||
+      typeof appointmentDate !== "string" ||
+      typeof appointmentTime !== "string"
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide doctor, date and time"
+        message: "Please provide valid doctor, date and time."
+      });
+    }
+
+    if (
+      reason !== undefined &&
+      (typeof reason !== "string" || reason.trim().length > 500)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment reason must be 500 characters or fewer."
       });
     }
 
     if (!mongoose.isValidObjectId(doctorId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid doctor ID"
+        message: "Invalid doctor ID."
       });
     }
 
@@ -129,11 +161,10 @@ export const bookAppointment = async (req, res) => {
     if (!doctor || !doctor.isAvailable) {
       return res.status(404).json({
         success: false,
-        message: "Doctor is unavailable"
+        message: "Doctor is unavailable."
       });
     }
 
-    // Validate appointment date.
     const selectedDate = parseAppointmentDate(appointmentDate);
 
     if (!selectedDate) {
@@ -149,25 +180,25 @@ export const bookAppointment = async (req, res) => {
     if (selectedDate <= today) {
       return res.status(400).json({
         success: false,
-        message: "Please select a future date"
+        message: "Please select a future date."
       });
     }
 
-    // Validate doctor's available day.
     if (!isAvailableDay(selectedDate, doctor.availableDays || [])) {
       return res.status(400).json({
         success: false,
-        message: "Doctor is not available on the selected day"
+        message: "Doctor is not available on the selected day."
       });
     }
 
-    // Validate doctor's available time range.
-    const availableRange = parseAvailableRange(doctor.availableTime || "");
+    const availableRange = parseAvailableRange(
+      doctor.availableTime || ""
+    );
 
     if (!availableRange) {
       return res.status(400).json({
         success: false,
-        message: "Doctor's available time is not configured correctly"
+        message: "Doctor's available time is not configured correctly."
       });
     }
 
@@ -186,50 +217,53 @@ export const bookAppointment = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Selected time is outside the doctor's available hours"
+        message: "Selected time is outside the doctor's available hours."
       });
     }
 
     const normalizedTime = formatTime(selectedTime);
 
-    // Prevent duplicate active bookings for the same doctor and slot.
     const existingAppointment = await Appointment.findOne({
       doctor: doctorId,
       appointmentDate: selectedDate,
       appointmentTime: normalizedTime,
-      status: { $ne: "cancelled" }
+      status: { $in: ["pending", "confirmed"] }
     });
 
     if (existingAppointment) {
       return res.status(409).json({
         success: false,
-        message: "This appointment slot is already booked"
+        message: "This appointment slot is already booked."
       });
     }
 
-    // Create appointment.
     const appointment = await Appointment.create({
       patient: req.user.id,
       doctor: doctorId,
       appointmentDate: selectedDate,
       appointmentTime: normalizedTime,
-      reason
+      reason: reason?.trim() || ""
     });
 
     return res.status(201).json({
       success: true,
-      message: "Appointment booked successfully",
+      message: "Appointment booked successfully.",
       appointment
     });
+
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "This appointment slot is already booked."
+      });
+    }
+
+    return handleServerError(res, error, "Appointment booking");
   }
 };
 
-// Get logged-in patient's appointments
+// Get logged-in patient's appointments.
 export const getPatientAppointments = async (req, res) => {
   try {
     const appointments = await Appointment.find({
@@ -238,24 +272,20 @@ export const getPatientAppointments = async (req, res) => {
       .populate("doctor", "name specialization consultationFee image")
       .sort({ appointmentDate: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: appointments.length,
       appointments
     });
+
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return handleServerError(res, error, "Fetching patient appointments");
   }
 };
 
-
-// Get appointments for the logged-in doctor
+// Get logged-in doctor's appointments.
 export const getDoctorAppointments = async (req, res) => {
   try {
-    // Find the doctor profile linked to the logged-in user.
     const doctorProfile = await Doctor.findOne({
       user: req.user.id
     });
@@ -263,11 +293,10 @@ export const getDoctorAppointments = async (req, res) => {
     if (!doctorProfile) {
       return res.status(404).json({
         success: false,
-        message: "Doctor profile not found"
+        message: "Doctor profile not found."
       });
     }
 
-    // Fetch appointments assigned to this doctor.
     const appointments = await Appointment.find({
       doctor: doctorProfile._id
     })
@@ -281,20 +310,17 @@ export const getDoctorAppointments = async (req, res) => {
     });
 
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return handleServerError(res, error, "Fetching doctor appointments");
   }
 };
 
-// Cancel patient's appointment
+// Cancel patient's own appointment.
 export const cancelAppointment = async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid appointment ID"
+        message: "Invalid appointment ID."
       });
     }
 
@@ -306,63 +332,55 @@ export const cancelAppointment = async (req, res) => {
     if (!appointment) {
       return res.status(404).json({
         success: false,
-        message: "Appointment not found"
+        message: "Appointment not found."
       });
     }
 
-    if (appointment.status === "completed") {
+    if (["completed", "cancelled"].includes(appointment.status)) {
       return res.status(400).json({
         success: false,
-        message: "Completed appointments cannot be cancelled"
-      });
-    }
-
-    if (appointment.status === "cancelled") {
-      return res.status(400).json({
-        success: false,
-        message: "Appointment is already cancelled"
+        message: "This appointment can no longer be cancelled."
       });
     }
 
     appointment.status = "cancelled";
     await appointment.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Appointment cancelled successfully",
+      message: "Appointment cancelled successfully.",
       appointment
     });
+
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return handleServerError(res, error, "Appointment cancellation");
   }
 };
 
-
-// Update appointment status by the logged-in doctor
+// Update appointment status by assigned doctor.
 export const updateAppointmentStatus = async (req, res) => {
   try {
-    const { status } = req.body;
+    const status = req.body?.status;
 
     const allowedStatuses = ["confirmed", "cancelled", "completed"];
 
-    if (!allowedStatuses.includes(status)) {
+    if (
+      typeof status !== "string" ||
+      !allowedStatuses.includes(status)
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Invalid appointment status"
+        message: "Invalid appointment status."
       });
     }
 
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid appointment ID"
+        message: "Invalid appointment ID."
       });
     }
 
-    // Find the doctor's profile.
     const doctorProfile = await Doctor.findOne({
       user: req.user.id
     });
@@ -370,11 +388,10 @@ export const updateAppointmentStatus = async (req, res) => {
     if (!doctorProfile) {
       return res.status(404).json({
         success: false,
-        message: "Doctor profile not found"
+        message: "Doctor profile not found."
       });
     }
 
-    // Find only appointments belonging to this doctor.
     const appointment = await Appointment.findOne({
       _id: req.params.id,
       doctor: doctorProfile._id
@@ -383,17 +400,29 @@ export const updateAppointmentStatus = async (req, res) => {
     if (!appointment) {
       return res.status(404).json({
         success: false,
-        message: "Appointment not found"
+        message: "Appointment not found."
       });
     }
 
+    // Only pending appointments can be confirmed or cancelled.
     if (
       appointment.status === "cancelled" ||
       appointment.status === "completed"
     ) {
       return res.status(400).json({
         success: false,
-        message: "This appointment can no longer be updated"
+        message: "This appointment can no longer be updated."
+      });
+    }
+
+    // Completion is allowed only after confirmation.
+    if (
+      status === "completed" &&
+      appointment.status !== "confirmed"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Only confirmed appointments can be completed."
       });
     }
 
@@ -402,20 +431,16 @@ export const updateAppointmentStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Appointment ${status} successfully`,
+      message: `Appointment ${status} successfully.`,
       appointment
     });
 
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return handleServerError(res, error, "Appointment status update");
   }
 };
 
-
-// Get all appointments (Admin only)
+// Get all appointments (Admin only).
 export const getAllAppointments = async (req, res) => {
   try {
     const appointments = await Appointment.find()
@@ -428,10 +453,8 @@ export const getAllAppointments = async (req, res) => {
       count: appointments.length,
       appointments
     });
+
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return handleServerError(res, error, "Fetching all appointments");
   }
 };

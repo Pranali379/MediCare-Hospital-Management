@@ -2,13 +2,13 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "http://localhost:5000/api",
+  baseURL: import.meta.env.VITE_API_BASE_URL,
   headers: {
     "Content-Type": "application/json"
   }
 });
 
-// Automatically attach the logged-in user's JWT token
+// Attach the logged-in user's JWT token
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("medicare_token");

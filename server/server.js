@@ -13,12 +13,32 @@ dotenv.config();
 
 const app = express();
 
-// Middleware
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
+// Allowed frontend origins
+const allowedOrigins = (
+  process.env.FRONTEND_URL || "http://localhost:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-app.use(express.json());
+// Security: CORS configuration
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (e.g. server-side tools)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Origin not allowed by CORS"));
+    },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+// Security: Limit JSON request size
+app.use(express.json({ limit: "10kb" }));
 
 // API Routes
 app.use("/api/auth", authRoutes);
@@ -31,7 +51,7 @@ app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
     message: "Welcome to MediCare API",
-    status: "Server is running"
+    status: "Server is running",
   });
 });
 
@@ -39,7 +59,26 @@ app.get("/", (req, res) => {
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "MediCare backend is healthy"
+    message: "MediCare backend is healthy",
+  });
+});
+
+// Basic error handler
+app.use((err, req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  console.error("API Error:", err.message);
+
+  res.status(err.status || 500).json({
+    success: false,
+    message:
+      err.message === "Origin not allowed by CORS"
+        ? "Request origin not allowed"
+        : err.type === "entity.too.large"
+          ? "Request body is too large"
+          : "Internal server error",
   });
 });
 
@@ -47,11 +86,16 @@ app.get("/api/health", (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
-  await connectDB();
+  try {
+    await connectDB();
 
-  app.listen(PORT, () => {
-    console.log(`MediCare server running on port ${PORT}`);
-  });
+    app.listen(PORT, () => {
+      console.log(`MediCare server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
 };
 
 startServer();

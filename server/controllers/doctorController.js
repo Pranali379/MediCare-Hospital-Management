@@ -1,9 +1,22 @@
 
+import mongoose from "mongoose";
 import Doctor from "../models/Doctor.js";
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 
-// Add a new doctor and create their login account
+const sendServerError = (res, error, message) => {
+  console.error(message, error);
+
+  return res.status(500).json({
+    success: false,
+    message: "Something went wrong. Please try again later."
+  });
+};
+
+const escapeRegex = (value) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Add a new doctor and create their login account.
 export const addDoctor = async (req, res) => {
   let createdUser = null;
 
@@ -20,161 +33,272 @@ export const addDoctor = async (req, res) => {
       image,
       about,
       doctorPassword
-    } = req.body;
+    } = req.body || {};
 
+    // Validate required fields.
     if (
-      !name ||
-      !email ||
-      !specialization ||
-      !qualification ||
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof specialization !== "string" ||
+      typeof qualification !== "string" ||
+      typeof availableTime !== "string" ||
+      typeof doctorPassword !== "string" ||
       experience === undefined ||
-      consultationFee === undefined ||
-      !availableTime ||
-      !doctorPassword
+      consultationFee === undefined
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please provide all required doctor details and a doctor password"
+        message: "Please provide all required doctor details."
       });
     }
 
-    if (doctorPassword.length < 8) {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanSpecialization = specialization.trim();
+    const cleanQualification = qualification.trim();
+    const cleanAvailableTime = availableTime.trim();
+
+    // Validate text fields.
+    if (
+      cleanName.length < 2 ||
+      cleanName.length > 100 ||
+      cleanEmail.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) ||
+      cleanSpecialization.length < 2 ||
+      cleanSpecialization.length > 100 ||
+      cleanQualification.length < 2 ||
+      cleanQualification.length > 150 ||
+      cleanAvailableTime.length > 100
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Doctor password must contain at least 8 characters"
+        message: "Please provide valid doctor details."
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    // Validate password length for bcrypt.
+    if (doctorPassword.length < 8 || doctorPassword.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Doctor password must contain 8 to 72 characters."
+      });
+    }
 
+    // Validate numeric fields.
+    const cleanExperience = Number(experience);
+    const cleanFee = Number(consultationFee);
+
+    if (
+      (typeof experience === "string" && !experience.trim()) ||
+      (typeof consultationFee === "string" && !consultationFee.trim()) ||
+      !Number.isFinite(cleanExperience) ||
+      !Number.isFinite(cleanFee) ||
+      cleanExperience < 0 ||
+      cleanExperience > 70 ||
+      cleanFee < 0 ||
+      cleanFee > 1000000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid experience and consultation fee values."
+      });
+    }
+
+    // Validate available days.
+    const validDays = [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ];
+
+    if (
+      availableDays !== undefined &&
+      (!Array.isArray(availableDays) ||
+        !availableDays.every(
+          (day) => typeof day === "string" && validDays.includes(day)
+        ))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid available days."
+      });
+    }
+
+    // Validate optional fields.
+    if (
+      (image !== undefined && typeof image !== "string") ||
+      (about !== undefined && typeof about !== "string") ||
+      (typeof image === "string" && image.length > 2048) ||
+      (typeof about === "string" && about.length > 1000)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid image or about information."
+      });
+    }
+
+    // Check for existing accounts.
     const existingDoctor = await Doctor.findOne({
-      email: normalizedEmail
+      email: cleanEmail
     });
 
     if (existingDoctor) {
       return res.status(409).json({
         success: false,
-        message: "Doctor with this email already exists"
+        message: "Doctor with this email already exists."
       });
     }
 
     const existingUser = await User.findOne({
-      email: normalizedEmail
+      email: cleanEmail
     });
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "A user account with this email already exists"
+        message: "A user account with this email already exists."
       });
     }
 
-    // Create a secure doctor login account.
+    // Hash the doctor's password.
     const hashedPassword = await bcrypt.hash(doctorPassword, 10);
 
+    // Create the doctor login account.
     createdUser = await User.create({
-      name,
-      email: normalizedEmail,
+      name: cleanName,
+      email: cleanEmail,
       password: hashedPassword,
       role: "doctor"
     });
 
-    // Link the doctor profile to the login account.
+    // Create the linked doctor profile.
     const doctor = await Doctor.create({
       user: createdUser._id,
-      name,
-      email: normalizedEmail,
-      specialization,
-      qualification,
-      experience,
-      consultationFee,
-      availableDays,
-      availableTime,
-      image,
-      about
+      name: cleanName,
+      email: cleanEmail,
+      specialization: cleanSpecialization,
+      qualification: cleanQualification,
+      experience: cleanExperience,
+      consultationFee: cleanFee,
+      availableDays: availableDays || [],
+      availableTime: cleanAvailableTime,
+      image: image?.trim() || "",
+      about: about?.trim() || ""
     });
 
     return res.status(201).json({
       success: true,
-      message: "Doctor profile and login account created successfully",
+      message: "Doctor profile and login account created successfully.",
       doctor
     });
-
   } catch (error) {
-    // Clean up the login account if profile creation fails.
+    // Remove the login account if profile creation fails.
     if (createdUser) {
-      await User.findByIdAndDelete(createdUser._id).catch(() => {});
+      try {
+        await User.findByIdAndDelete(createdUser._id);
+      } catch (cleanupError) {
+        console.error("Doctor account cleanup failed:", cleanupError);
+      }
     }
 
-    return res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    // Handle duplicate records caused by concurrent requests.
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "A doctor or user with this email already exists."
+      });
+    }
+
+    return sendServerError(res, error, "Add doctor error:");
   }
 };
 
-// Get all doctors
+// Get all available doctors.
 export const getAllDoctors = async (req, res) => {
   try {
-    const doctors = await Doctor.find({ isAvailable: true });
+    const doctors = await Doctor.find({
+      isAvailable: true
+    });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: doctors.length,
       doctors
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return sendServerError(res, error, "Get doctors error:");
   }
 };
 
-// Get doctor by ID
+// Get doctor by ID.
 export const getDoctorById = async (req, res) => {
   try {
-    const doctor = await Doctor.findById(req.params.id);
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor ID."
+      });
+    }
+
+    const doctor = await Doctor.findById(id);
 
     if (!doctor) {
       return res.status(404).json({
         success: false,
-        message: "Doctor not found"
+        message: "Doctor not found."
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       doctor
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return sendServerError(res, error, "Get doctor error:");
   }
 };
 
-// Filter doctors by specialization
+// Filter available doctors by specialization.
 export const getDoctorsBySpecialization = async (req, res) => {
   try {
+    const specialization = req.params.specialization?.trim();
+
+    if (
+      !specialization ||
+      specialization.length > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid specialization."
+      });
+    }
+
+    const safeSpecialization = escapeRegex(specialization);
+
     const doctors = await Doctor.find({
       specialization: {
-        $regex: req.params.specialization,
+        $regex: safeSpecialization,
         $options: "i"
       },
       isAvailable: true
     });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: doctors.length,
       doctors
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return sendServerError(
+      res,
+      error,
+      "Filter doctors error:"
+    );
   }
 };
