@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 
 import {
@@ -35,6 +36,10 @@ import { ToastProvider } from "./context/ToastContext";
 import ToastContainer from "./components/ToastContainer";
 import Skeleton from "./components/Skeleton";
 
+import {
+  getFromStorage,
+  saveToStorage
+} from "./utils/storage";
 
 const specialties = [
   { name: "General Physician", icon: Stethoscope, doctors: "120+ Doctors" },
@@ -45,16 +50,53 @@ const specialties = [
   { name: "Orthopedics", icon: Bone, doctors: "35+ Doctors" }
 ];
 
-
 function HomePage() {
   const { user, isAuthenticated, logout } = useAuth();
+
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [doctorError, setDoctorError] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [location, setLocation] = useState("");
 
-  // Fetch doctors from the backend
+  // Restore search and location from LocalStorage
+  const [searchTerm, setSearchTerm] = useState(
+    () => getFromStorage("medicare_search", "")
+  );
+
+  const [location, setLocation] = useState(
+    () => getFromStorage("medicare_location", "")
+  );
+
+  // Restore doctor bookmarks
+  const [bookmarks, setBookmarks] = useState(() => {
+    const saved = getFromStorage("medicare_bookmarks", []);
+    return Array.isArray(saved) ? saved : [];
+  });
+
+  // Persist search input
+  useEffect(() => {
+    saveToStorage("medicare_search", searchTerm);
+  }, [searchTerm]);
+
+  // Persist location input
+  useEffect(() => {
+    saveToStorage("medicare_location", location);
+  }, [location]);
+
+  // Persist bookmarks
+  useEffect(() => {
+    saveToStorage("medicare_bookmarks", bookmarks);
+  }, [bookmarks]);
+
+  // Add or remove doctor bookmarks
+  const toggleBookmark = (doctorId) => {
+    setBookmarks((previous) =>
+      previous.includes(doctorId)
+        ? previous.filter((id) => id !== doctorId)
+        : [...previous, doctorId]
+    );
+  };
+
+  // Fetch doctors from backend
   useEffect(() => {
     const fetchDoctors = async () => {
       try {
@@ -113,42 +155,41 @@ function HomePage() {
           <span>Medi<span>Care</span></span>
         </a>
 
-<div className="nav-links">
-  <a href="#home" className="active">Home</a>
-  <a href="#specialties">Specialties</a>
-  <a href="#doctors">Find Doctors</a>
-  <a href="#about">About Us</a>
+        <div className="nav-links">
+          <a href="#home" className="active">Home</a>
+          <a href="#specialties">Specialties</a>
+          <a href="#doctors">Find Doctors</a>
+          <a href="#about">About Us</a>
 
-  {isAuthenticated && user?.role === "patient" && (
-    <a href="/my-appointments">My Appointments</a>
-  )}
-</div>
+          {isAuthenticated && user?.role === "patient" && (
+            <a href="/my-appointments">My Appointments</a>
+          )}
+        </div>
 
-      <div className="nav-actions">
-  {isAuthenticated ? (
-    <>
-      <span className="welcome-user">
-        Hi, {user?.name?.split(" ")[0]}
-      </span>
+        <div className="nav-actions">
+          {isAuthenticated ? (
+            <>
+              <span className="welcome-user">
+                Hi, {user?.name?.split(" ")[0]}
+              </span>
 
-      <button
-        className="login-btn"
-        onClick={() => {
-          logout();
-          window.location.reload();
-        }}
-      >
-        Logout
-      </button>
-    </>
-  ) : (
-    <>
-      <a href="/login" className="login-btn">Login</a>
-
-      <a href="/register" className="nav-book-btn">Sign Up</a>
-    </>
-  )}
-</div>
+              <button
+                className="login-btn"
+                onClick={() => {
+                  logout();
+                  window.location.reload();
+                }}
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <a href="/login" className="login-btn">Login</a>
+              <a href="/register" className="nav-book-btn">Sign Up</a>
+            </>
+          )}
+        </div>
 
         <button className="mobile-menu" aria-label="Open menu">
           <Menu size={25} />
@@ -177,6 +218,7 @@ function HomePage() {
             <a href="#doctors" className="primary-btn">
               Find a Doctor <ArrowRight size={18} />
             </a>
+
             <a href="#specialties" className="secondary-btn">
               Explore Services
             </a>
@@ -244,6 +286,7 @@ function HomePage() {
                 type="text"
                 placeholder="Search doctors, specialties..."
                 value={searchTerm}
+                maxLength={100}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleSearch();
@@ -260,6 +303,7 @@ function HomePage() {
                 type="text"
                 placeholder="Enter your city"
                 value={location}
+                maxLength={100}
                 onChange={(e) => setLocation(e.target.value)}
               />
             </div>
@@ -324,48 +368,48 @@ function HomePage() {
           </div>
         </div>
 
-      {loadingDoctors && (
-  <div
-    className="doctor-grid"
-    aria-label="Loading doctors"
-    aria-busy="true"
-  >
-    {Array.from({ length: 6 }).map((_, index) => (
-      <div className="doctor-card" key={index}>
-        <div className="doctor-image">
-          <Skeleton height="240px" radius="0" />
-        </div>
+        {loadingDoctors && (
+          <div
+            className="doctor-grid"
+            aria-label="Loading doctors"
+            aria-busy="true"
+          >
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div className="doctor-card" key={index}>
+                <div className="doctor-image">
+                  <Skeleton height="240px" radius="0" />
+                </div>
 
-        <div className="doctor-info">
-          <Skeleton width="130px" height="14px" />
+                <div className="doctor-info">
+                  <Skeleton width="130px" height="14px" />
 
-          <div style={{ marginTop: "18px" }}>
-            <Skeleton width="70%" height="19px" />
-          </div>
+                  <div style={{ marginTop: "18px" }}>
+                    <Skeleton width="70%" height="19px" />
+                  </div>
 
-          <div style={{ marginTop: "12px" }}>
-            <Skeleton width="55%" height="14px" />
-          </div>
+                  <div style={{ marginTop: "12px" }}>
+                    <Skeleton width="55%" height="14px" />
+                  </div>
 
-          <div style={{ marginTop: "18px" }}>
-            <Skeleton width="65%" height="14px" />
-          </div>
+                  <div style={{ marginTop: "18px" }}>
+                    <Skeleton width="65%" height="14px" />
+                  </div>
 
-          <div className="doctor-footer">
-            <div style={{ width: "45%" }}>
-              <Skeleton width="90%" height="12px" />
-              <div style={{ marginTop: "8px" }}>
-                <Skeleton width="65%" height="20px" />
+                  <div className="doctor-footer">
+                    <div style={{ width: "45%" }}>
+                      <Skeleton width="90%" height="12px" />
+                      <div style={{ marginTop: "8px" }}>
+                        <Skeleton width="65%" height="20px" />
+                      </div>
+                    </div>
+
+                    <Skeleton width="100px" height="40px" radius="7px" />
+                  </div>
+                </div>
               </div>
-            </div>
-
-            <Skeleton width="100px" height="40px" radius="7px" />
+            ))}
           </div>
-        </div>
-      </div>
-    ))}
-  </div>
-)}
+        )}
 
         {!loadingDoctors && doctorError && (
           <div className="doctor-message">
@@ -393,36 +437,35 @@ function HomePage() {
               <div className="doctor-grid">
                 {filteredDoctors.map((doctor) => (
                   <div className="doctor-card" key={doctor._id}>
-                   
-<div className="doctor-image">
-  {doctor.image ? (
-    <img
-      src={doctor.image}
-      alt={doctor.name}
-      onError={(e) => {
-        e.currentTarget.style.display = "none";
-      }}
-    />
-  ) : (
-    <div className="doctor-placeholder">
-      <Stethoscope size={42} />
-      <span>
-        {doctor.name
-          .replace(/^Dr\.?\s*/i, "")
-          .trim()
-          .split(" ")
-          .map((part) => part[0])
-          .join("")
-          .toUpperCase()}
-      </span>
-    </div>
-  )}
 
-  <span className="available-label">
-    {doctor.isAvailable ? "Available" : "Unavailable"}
-  </span>
-</div>
+                    <div className="doctor-image">
+                      {doctor.image ? (
+                        <img
+                          src={doctor.image}
+                          alt={doctor.name}
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <div className="doctor-placeholder">
+                          <Stethoscope size={42} />
+                          <span>
+                            {doctor.name
+                              .replace(/^Dr\.?\s*/i, "")
+                              .trim()
+                              .split(" ")
+                              .map((part) => part[0])
+                              .join("")
+                              .toUpperCase()}
+                          </span>
+                        </div>
+                      )}
 
+                      <span className="available-label">
+                        {doctor.isAvailable ? "Available" : "Unavailable"}
+                      </span>
+                    </div>
 
                     <div className="doctor-info">
                       <div className="doctor-rating">
@@ -430,7 +473,52 @@ function HomePage() {
                         MediCare Doctor
                       </div>
 
-                      <h3>{doctor.name}</h3>
+                      {/* Doctor name and bookmark */}
+                      <div
+                        className="doctor-name-row"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: "10px"
+                        }}
+                      >
+                        <h3>{doctor.name}</h3>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleBookmark(doctor._id)}
+                          aria-label={
+                            bookmarks.includes(doctor._id)
+                              ? "Remove bookmark"
+                              : "Bookmark doctor"
+                          }
+                          aria-pressed={bookmarks.includes(doctor._id)}
+                          title={
+                            bookmarks.includes(doctor._id)
+                              ? "Remove bookmark"
+                              : "Bookmark doctor"
+                          }
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            cursor: "pointer",
+                            padding: "5px",
+                            color: bookmarks.includes(doctor._id)
+                              ? "#eab308"
+                              : "inherit"
+                          }}
+                        >
+                          <Star
+                            size={20}
+                            fill={
+                              bookmarks.includes(doctor._id)
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
+                        </button>
+                      </div>
 
                       <p className="doctor-specialty">
                         {doctor.specialization}
@@ -446,9 +534,13 @@ function HomePage() {
                           <span>Consultation fee</span>
                           <h4>₹{doctor.consultationFee}</h4>
                         </div>
-                          <a href={`/book-appointment/${doctor._id}`} className="book-btn">
-                            Book Now
-                         </a>
+
+                        <a
+                          href={`/book-appointment/${doctor._id}`}
+                          className="book-btn"
+                        >
+                          Book Now
+                        </a>
                       </div>
                     </div>
                   </div>
@@ -524,7 +616,6 @@ function HomePage() {
   );
 }
 
-
 function App() {
   return (
     <ToastProvider>
@@ -534,14 +625,17 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+
         <Route
           path="/book-appointment/:id"
           element={<BookAppointment />}
         />
+
         <Route
           path="/my-appointments"
           element={<MyAppointments />}
         />
+
         <Route path="/doctor-dashboard" element={<DoctorDashboard />} />
         <Route path="/admin-dashboard" element={<AdminDashboard />} />
         <Route path="/manage-doctors" element={<ManageDoctors />} />
@@ -549,6 +643,5 @@ function App() {
     </ToastProvider>
   );
 }
-
 
 export default App;

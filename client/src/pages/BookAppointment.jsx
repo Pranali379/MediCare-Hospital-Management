@@ -8,17 +8,28 @@ import {
   ArrowLeft,
   FileText
 } from "lucide-react";
+
 import { getDoctorById } from "../services/doctorService";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+
+import {
+  getFromSession,
+  saveToSession,
+  removeFromSession
+} from "../utils/storage";
+
 import "./Auth.css";
 
 function BookAppointment() {
   const { id } = useParams();
   const navigate = useNavigate();
+
   const { user, isAuthenticated } = useAuth();
   const { showToast } = useToast();
+
+  const storageKey = `medicare_booking_${id}`;
 
   const [doctor, setDoctor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -26,18 +37,42 @@ function BookAppointment() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const [formData, setFormData] = useState({
-    appointmentDate: "",
-    appointmentTime: "",
-    reason: ""
+  // Restore non-sensitive form inputs from SessionStorage
+  const [formData, setFormData] = useState(() => {
+    const saved = getFromSession(storageKey, {});
+
+    return {
+      appointmentDate:
+        typeof saved?.appointmentDate === "string"
+          ? saved.appointmentDate
+          : "",
+      appointmentTime:
+        typeof saved?.appointmentTime === "string"
+          ? saved.appointmentTime
+          : "",
+      reason: ""
+    };
   });
 
+  // Save date and time whenever they change
+  useEffect(() => {
+    saveToSession(storageKey, {
+      appointmentDate: formData.appointmentDate,
+      appointmentTime: formData.appointmentTime
+    });
+  }, [formData.appointmentDate, formData.appointmentTime, storageKey]);
+
+  // Fetch doctor details
   useEffect(() => {
     const fetchDoctor = async () => {
       try {
+        setLoading(true);
+        setError("");
+
         const data = await getDoctorById(id);
         setDoctor(data.doctor);
       } catch (err) {
+        console.error("Error fetching doctor:", err);
         setError("Unable to load doctor details.");
         showToast("Unable to load doctor details.", "error");
       } finally {
@@ -48,15 +83,20 @@ function BookAppointment() {
     fetchDoctor();
   }, [id, showToast]);
 
+  // Handle form input
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value
+    }));
   };
 
+  // Submit appointment
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError("");
     setSuccess("");
 
@@ -66,10 +106,21 @@ function BookAppointment() {
       return;
     }
 
+    // Basic input validation
+    if (!formData.appointmentDate || !formData.appointmentTime || !formData.reason.trim()) {
+      setError("Please complete all appointment details.");
+      return;
+    }
+
+    if (formData.appointmentDate < new Date().toLocaleDateString("en-CA")) {
+      setError("Please select a valid future date.");
+      return;
+    }
+
     try {
       setSubmitting(true);
 
-      // Convert HTML time format (10:00) to backend format (10:00 AM)
+      // Convert 24-hour time to backend format
       const [hours, minutes] = formData.appointmentTime
         .split(":")
         .map(Number);
@@ -77,13 +128,14 @@ function BookAppointment() {
       const period = hours >= 12 ? "PM" : "AM";
       const hours12 = hours % 12 || 12;
 
-      const formattedTime = `${hours12}:${String(minutes).padStart(2, "0")} ${period}`;
+      const formattedTime =
+        `${hours12}:${String(minutes).padStart(2, "0")} ${period}`;
 
       await API.post("/appointments/book", {
         doctorId: id,
         appointmentDate: formData.appointmentDate,
         appointmentTime: formattedTime,
-        reason: formData.reason
+        reason: formData.reason.trim()
       });
 
       const successMessage =
@@ -92,7 +144,17 @@ function BookAppointment() {
       setSuccess(successMessage);
       showToast(successMessage, "success");
 
+      // Clear temporary saved data after successful booking
+      removeFromSession(storageKey);
+
+      setFormData({
+        appointmentDate: "",
+        appointmentTime: "",
+        reason: ""
+      });
+
       setTimeout(() => navigate("/"), 2000);
+
     } catch (err) {
       const errorMessage =
         err.response?.data?.message ||
@@ -100,6 +162,7 @@ function BookAppointment() {
 
       setError(errorMessage);
       showToast(errorMessage, "error");
+
     } finally {
       setSubmitting(false);
     }
@@ -123,6 +186,7 @@ function BookAppointment() {
   return (
     <div className="auth-page">
       <div className="auth-card" style={{ maxWidth: "520px" }}>
+
         <Link to="/" className="auth-home-link">
           <ArrowLeft size={16} /> Back to Home
         </Link>
@@ -167,8 +231,12 @@ function BookAppointment() {
         )}
 
         <form onSubmit={handleSubmit}>
+
           <div className="auth-input-group">
-            <label><CalendarDays size={15} /> Appointment Date</label>
+            <label>
+              <CalendarDays size={15} /> Appointment Date
+            </label>
+
             <div className="auth-input">
               <input
                 type="date"
@@ -182,7 +250,10 @@ function BookAppointment() {
           </div>
 
           <div className="auth-input-group">
-            <label><Clock size={15} /> Appointment Time</label>
+            <label>
+              <Clock size={15} /> Appointment Time
+            </label>
+
             <div className="auth-input">
               <input
                 type="time"
@@ -195,7 +266,10 @@ function BookAppointment() {
           </div>
 
           <div className="auth-input-group">
-            <label><FileText size={15} /> Reason for Consultation</label>
+            <label>
+              <FileText size={15} /> Reason for Consultation
+            </label>
+
             <div className="auth-input">
               <input
                 type="text"
@@ -215,6 +289,7 @@ function BookAppointment() {
           >
             {submitting ? "Booking..." : "Confirm Appointment"}
           </button>
+
         </form>
       </div>
     </div>
