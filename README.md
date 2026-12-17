@@ -326,3 +326,16 @@ Actual build timings may vary between environments.
 - Add pagination for large datasets.
 - Configure production deployment environment variables.
 - Add automated performance monitoring.
+
+
+### State Persistence – Day 12
+
+**Implementation:** Used LocalStorage to persist appointment filters and doctor bookmarks, and SessionStorage for temporary, non-sensitive form inputs.
+
+**Trade-offs:** LocalStorage retains data after browser restarts, while SessionStorage is temporary. Both reduce repeated user input but require storage management.
+
+**Limitations:** Browser storage has limited capacity, is device-specific and should not contain sensitive patient information.
+
+**Future Improvements:** Implement server-side user preferences, synchronized bookmarks and better storage validation.
+
+**Testing:** Verified persistence after refresh, default values after clearing storage, invalid data handling and production build.
